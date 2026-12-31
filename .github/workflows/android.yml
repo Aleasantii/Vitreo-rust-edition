@@ -25,6 +25,8 @@ jobs:
         run: cargo install cargo-ndk --locked
       - name: Test core
         run: cargo test -p vitreo-core
+      - name: Check Slint UI on host
+        run: cargo check -p vitreo-ui
       - name: Build native library
         run: cargo ndk -t arm64-v8a -o platform/android/app/src/main/jniLibs build --release -p vitreo-android
       - uses: gradle/actions/setup-gradle@v4
