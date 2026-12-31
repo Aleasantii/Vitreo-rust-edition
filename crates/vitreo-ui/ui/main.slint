@@ -55,6 +55,7 @@ component AppTile inherits Rectangle {
 component DockTile inherits Rectangle {
     in property <LauncherApp> app;
     callback activated(app_id: string);
+    callback remove_from_dock(app_id: string);
     width: 72px;
     height: 78px;
     background: #ffffff12;
@@ -82,6 +83,20 @@ component DockTile inherits Rectangle {
         height: parent.height;
         clicked => { root.activated(root.app.id); }
     }
+    Rectangle {
+        x: parent.width - 22px;
+        y: 0px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #39475d;
+        Text { text: "×"; color: white; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea {
+            width: parent.width;
+            height: parent.height;
+            clicked => { root.remove_from_dock(root.app.id); }
+        }
+    }
 }
 
 export component MainWindow inherits Window {
@@ -90,6 +105,7 @@ export component MainWindow inherits Window {
 
     callback app_activated(app_id: string);
     callback add_to_dock(app_id: string);
+    callback remove_from_dock(app_id: string);
     callback search_changed(query: string);
     in-out property <string> search_text: "";
     in-out property <[LauncherApp]> apps: [];
@@ -170,6 +186,7 @@ export component MainWindow inherits Window {
                 for app in root.dock_apps: DockTile {
                     app: app;
                     activated(id) => { root.app_activated(id); }
+                    remove_from_dock(id) => { root.remove_from_dock(id); }
                 }
             }
         }
