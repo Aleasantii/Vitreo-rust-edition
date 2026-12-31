@@ -14,6 +14,36 @@ impl Default for LauncherState {
     }
 }
 impl LauncherState {
+    /// Replace the installed-app snapshot with a deterministic, de-duplicated catalog.
+    /// Android package discovery is responsible for supplying launcher activities.
+    pub fn replace_catalog(&mut self, apps: impl IntoIterator<Item = AppInfo>) {
+        let mut catalog: Vec<AppInfo> = Vec::new();
+        for app in apps {
+            if app.id.0.trim().is_empty()
+                || app.label.trim().is_empty()
+                || app.package_name.trim().is_empty()
+                || app.activity_name.trim().is_empty()
+            {
+                continue;
+            }
+            if let Some(existing) = catalog.iter_mut().find(|item| item.package_name == app.package_name) {
+                // Keep one launch target per package; prefer the first valid activity.
+                if app.label < existing.label {
+                    existing.label = app.label;
+                }
+            } else {
+                catalog.push(app);
+            }
+        }
+        catalog.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase())
+            .then_with(|| a.package_name.cmp(&b.package_name)));
+        self.catalog = catalog;
+    }
+
+    pub fn app_by_id(&self, id: &AppId) -> Option<&AppInfo> {
+        self.catalog.iter().find(|app| &app.id == id)
+    }
+
     pub fn search(&self, query: &str) -> Vec<&AppInfo> {
         let q = query.trim().to_lowercase();
         if q.is_empty() { return Vec::new(); }
