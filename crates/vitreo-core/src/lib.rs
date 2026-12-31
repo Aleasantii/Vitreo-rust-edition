@@ -58,6 +58,26 @@ mod tests {
     }
 
     #[test]
+    fn layout_reordering_and_removal_preserve_invariants() {
+        let mut layout = HomeLayout::default();
+        for id in ["a", "b", "c"] {
+            layout.apply(LayoutOp::AddToHome(app(id, id))).unwrap();
+        }
+        layout.apply(LayoutOp::MoveHomeItem { from: 0, to: 2 }).unwrap();
+        assert_eq!(
+            layout.home.iter().map(|item| item.id.0.as_str()).collect::<Vec<_>>(),
+            vec!["b", "c", "a"]
+        );
+        layout.apply(LayoutOp::MoveHomeItem { from: 9, to: 0 }).unwrap_err();
+        layout.apply(LayoutOp::AddToDock(app("b", "b"))).unwrap();
+        assert!(layout.home.iter().all(|item| item.id != AppId("b".into())));
+        assert!(layout.is_valid());
+        layout.apply(LayoutOp::Remove(AppId("b".into()))).unwrap();
+        assert!(layout.dock.items.is_empty());
+        assert!(layout.is_valid());
+    }
+
+    #[test]
     fn search_and_folder_rules_work() {
         let mut state = LauncherState::default();
         state.catalog.push(app("camera", "Cámara"));
