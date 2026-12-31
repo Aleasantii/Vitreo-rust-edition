@@ -8,7 +8,7 @@ export struct LauncherApp {
 
 component AppRow inherits Rectangle {
     in property <LauncherApp> app;
-    callback activated(string app_id);
+    callback activated(app_id: string);
     height: 66px;
     background: #182337;
     border-radius: 17px;
@@ -42,8 +42,8 @@ export component MainWindow inherits Window {
     min-height: 520px;
     background: #0b101b;
 
-    callback app_activated(string app_id);
-    callback search_changed(string query);
+    callback app_activated(app_id: string);
+    callback search_changed(query: string);
     in-out property <string> search_text: "";
     in-out property <[LauncherApp]> apps: [];
     in-out property <int> app_count: 0;
