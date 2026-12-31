@@ -25,13 +25,21 @@ impl HomeLayout {
     pub fn apply(&mut self, op: LayoutOp) -> Result<(), LayoutError> {
         match op {
             LayoutOp::AddToHome(app) => {
-                if self.home.iter().any(|a| a.id == app.id) { return Ok(()); }
-                self.dock.items.retain(|a| a.id != app.id); self.home.push(app);
+                self.dock.items.retain(|item| item.id != app.id);
+                if !self.home.iter().any(|item| item.id == app.id) {
+                    self.home.push(app);
+                }
             }
             LayoutOp::AddToDock(app) => {
-                if self.dock.items.iter().any(|a| a.id == app.id) { return Ok(()); }
-                if self.dock.items.len() >= Dock::CAPACITY { return Err(LayoutError::DockFull); }
-                self.home.retain(|a| a.id != app.id); self.dock.items.push(app);
+                if self.dock.items.iter().any(|item| item.id == app.id) {
+                    self.home.retain(|item| item.id != app.id);
+                    return Ok(());
+                }
+                if self.dock.items.len() >= Dock::CAPACITY {
+                    return Err(LayoutError::DockFull);
+                }
+                self.home.retain(|item| item.id != app.id);
+                self.dock.items.push(app);
             }
             LayoutOp::Remove(id) => {
                 self.home.retain(|a| a.id != id); self.dock.items.retain(|a| a.id != id);
