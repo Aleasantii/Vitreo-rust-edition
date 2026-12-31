@@ -8,6 +8,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_PLATFORM: android-36
     steps:
       - uses: actions/checkout@v4
       - name: Install Slint host build dependencies
@@ -21,6 +23,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-36 build-tools;36.0.0 ndk;30.0.16248370"
+      - name: Verify Android SDK platform
+        run: |
+          sdkmanager --install "platforms;android-36"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          echo "Android SDK platform 36 is ready."
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
