@@ -13,6 +13,30 @@ mod tests {
     }
 
     #[test]
+    fn catalog_replacement_filters_invalid_entries_deduplicates_and_sorts() {
+        let mut state = LauncherState::default();
+        let duplicate = AppInfo {
+            id: AppId("camera-alt".into()),
+            label: "Cámara secundaria".into(),
+            package_name: "dev.test.camera".into(),
+            activity_name: "camera.Secondary".into(),
+        };
+        let invalid = AppInfo {
+            id: AppId("invalid".into()),
+            label: "   ".into(),
+            package_name: "dev.test.invalid".into(),
+            activity_name: "invalid.Main".into(),
+        };
+        state.replace_catalog(vec![app("z", "Zeta"), duplicate, app("camera", "Cámara"), invalid, app("a", "Agenda")]);
+        assert_eq!(state.catalog.len(), 3);
+        assert_eq!(state.catalog[0].label, "Agenda");
+        assert_eq!(state.catalog[1].label, "Cámara");
+        assert_eq!(state.catalog[2].label, "Zeta");
+        assert!(state.app_by_id(&AppId("camera".into())).is_some());
+        assert!(state.app_by_id(&AppId("camera-alt".into())).is_none());
+    }
+
+    #[test]
     fn dock_has_four_slots_and_does_not_evict() {
         let mut layout = HomeLayout::default();
         for id in ["a", "b", "c", "d"] { layout.apply(LayoutOp::AddToDock(app(id, id))).unwrap(); }
