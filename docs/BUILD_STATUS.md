@@ -1,23 +1,30 @@
 # Build status
 
-## Implemented in the repository
+## Implementado
 
-- Android HOME activity based on a `NativeActivity` subclass.
-- Correct XML manifest and launcher-intent package visibility query.
-- Kotlin PackageManager adapter for installed launcher activities.
-- Real Android launcher icons exported as compact PNG data.
-- JNI bridge from Rust to the current Android Activity.
-- Slint app list populated from the Android catalog.
-- Live text filtering against app labels and package/activity identifiers.
-- Taps schedule app launches on Android's Java main thread.
-- Documentation: `docs/ANDROID_APP_BRIDGE.md`.
+- Workspace Rust con crates separados para core, contratos de plataforma, UI Slint y entrada Android.
+- Modelos de aplicaciones, Home, Dock de cuatro posiciones, carpetas y temas.
+- Tests unitarios del core para catálogo, Dock, movimiento, búsqueda y carpetas.
+- Actividad Android HOME basada en `NativeActivity`.
+- Consulta de actividades launcher sin `QUERY_ALL_PACKAGES`.
+- Carga de iconos PNG y aislamiento de errores por icono.
+- Puente JNI Rust/Kotlin para consultar el catálogo y lanzar aplicaciones.
+- Referencia JNI global retenida para las llamadas diferidas desde la UI.
+- Lista Slint con búsqueda en memoria y apertura de aplicaciones.
+- Workflow CI para generar un APK debug ARM64.
 
-## Verification
+## Verificación
 
-The GitHub Actions workflow is configured to run core tests, build the Rust Android shared library for `arm64-v8a`, package a debug APK and upload it as an artifact.
+El último workflow debe finalizar correctamente antes de considerar que existe un APK descargable. La compilación de host de Slint y los tests del core habían pasado en un intento anterior; la compilación Android falló porque Slint no encontró `android.jar`. El workflow ahora exporta explícitamente `ANDROID_JAR`, `ANDROID_NDK_ROOT` y `ANDROID_NDK_HOME` y comprueba sus rutas antes de compilar.
 
-No workflow run or successful APK artifact has been returned for the latest commits yet. Therefore compilation and runtime behavior are **not verified**. Do not treat this repository state as an installable release until the workflow passes and the APK is tested on a physical Android device.
+Incluso con CI verde, falta instalar y probar el APK en un dispositivo físico. El APK debug no es una release firmada.
 
-## Remaining product work
+## Pendiente
 
-This increment closes the first installed-app interaction path. A full launcher still needs persistent home-screen layout, dock/favorites editing, folders, widgets, app drawer polish, lifecycle/resume refresh, settings and release signing.
+- Home editable con cuadrícula, Dock y gestos.
+- Persistencia y restauración del diseño.
+- Carpetas y favoritos conectados a la UI.
+- Refresco del catálogo en eventos de ciclo de vida y cambios de paquetes.
+- Ajustes y temas funcionales.
+- Pruebas de rendimiento, accesibilidad y consumo en tablet.
+- Firma de release.
