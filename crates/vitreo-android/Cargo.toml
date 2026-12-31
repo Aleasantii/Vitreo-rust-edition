@@ -3,8 +3,15 @@ name = "vitreo-android"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
 [lib]
 crate-type = ["cdylib"]
+
 [dependencies]
 slint = { workspace = true, features = ["backend-android-activity-06"] }
 vitreo-ui = { path = "../vitreo-ui" }
+jni = "0.21"
+serde = { workspace = true }
+serde_json = "1"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
