@@ -65,9 +65,13 @@ impl LauncherState {
     /// Move an installed app into exactly one folder, removing it from Home,
     /// Dock, and any previous folder membership.
     pub fn add_to_folder(&mut self, folder_id: &str, app_id: AppId) -> bool {
-        if !self.catalog.iter().any(|app| app.id == app_id)
-            || !self.folders.iter().any(|folder| folder.id == folder_id)
-        {
+        if !self.catalog.iter().any(|app| app.id == app_id) {
+            return false;
+        }
+        let Some(target_index) = self.folders.iter().position(|folder| folder.id == folder_id) else {
+            return false;
+        };
+        if self.folders[target_index].apps.contains(&app_id) {
             return false;
         }
 
