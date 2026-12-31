@@ -1,12 +1,17 @@
 # Android app discovery
 
-Vitreo uses Android's launcher-intent contract rather than requesting broad package visibility.
+Vitreo usa el contrato de intents del launcher de Android, sin solicitar el permiso amplio `QUERY_ALL_PACKAGES`.
 
-- The manifest declares a `<queries>` entry for `ACTION_MAIN + CATEGORY_LAUNCHER`.
-- `AndroidAppCatalog.discover()` returns launcher activities visible to the app, with label, package and activity names.
-- Results are de-duplicated by component and sorted with the device locale.
-- `AndroidAppCatalog.launch()` opens an explicit launcher component and returns a result instead of crashing the launcher when an app disappears.
+- El manifiesto declara una consulta `ACTION_MAIN + CATEGORY_LAUNCHER`.
+- `AndroidAppCatalog.discover()` obtiene las actividades lanzables visibles para la aplicación.
+- Los resultados se ordenan con la configuración regional del dispositivo.
+- La exportación JSON incluye etiqueta, paquete, actividad e icono PNG codificado en Base64.
+- Los fallos de lectura de un icono individual se aíslan; una app desinstalada durante la consulta no debe cancelar todo el catálogo.
+- Rust convierte los iconos en imágenes Slint, publica el modelo y filtra la lista en memoria.
+- Al tocar una fila, Rust programa la llamada Kotlin en el hilo principal de Android.
 
-This is the Android-side discovery/launch adapter. The current Slint screen is still a preview and does not yet consume this catalog. The next integration step is a JNI/event-loop bridge that feeds these records into Slint's model and routes icon taps back to `launch()`.
+## Límites actuales
 
-No `QUERY_ALL_PACKAGES` permission is used. Android package visibility therefore remains limited to launcher activities and other packages visible under the platform's normal rules.
+El catálogo es una instantánea inicial. Todavía falta refrescarlo al reanudar la actividad o al cambiar los paquetes instalados. El catálogo del core aún no gobierna la pantalla Home, los favoritos ni el Dock.
+
+No se solicita `QUERY_ALL_PACKAGES`. La visibilidad de paquetes queda limitada a las actividades launcher y a las reglas normales de Android.
