@@ -10,8 +10,16 @@ android {
         applicationId = "dev.vitreo.launcher"
         minSdk = 31
         targetSdk = 36
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
         versionCode = 1
         versionName = "0.1.0"
     }
     sourceSets["main"].jniLibs.srcDirs("src/main/jniLibs")
+}
+kotlinOptions {
+    jvmTarget = "17"
+}
 }
