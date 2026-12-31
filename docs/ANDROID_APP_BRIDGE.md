@@ -1,21 +1,25 @@
 # Android app catalog bridge
 
-Vitreo uses Android's launcher-intent contract rather than requesting the broad `QUERY_ALL_PACKAGES` permission.
+Vitreo usa el contrato de intents de Android en lugar de solicitar el permiso amplio `QUERY_ALL_PACKAGES`.
 
-## Data flow
+## Flujo de datos
 
-1. `VitreoActivity` remains a thin `NativeActivity` subclass.
-2. Rust calls `discoverInstalledAppsJson()` through JNI on the current Activity.
-3. Kotlin queries `ACTION_MAIN + CATEGORY_LAUNCHER`, reads each activity label and renders its launcher Drawable into a small PNG icon.
-4. Kotlin returns a JSON snapshot containing label, package, activity and Base64 PNG.
-5. Rust decodes each icon into a Slint RGBA image and publishes a `VecModel` to the window.
-6. Slint search emits `search_changed`; Rust filters the in-memory snapshot, without re-querying PackageManager.
-7. Tapping a row schedules `launchInstalledApp(package, activity)` on Android's Java main thread.
+1. `VitreoActivity` es una subclase ligera de `NativeActivity`.
+2. Rust obtiene una referencia JNI global propia de la actividad Android.
+3. Rust llama a `discoverInstalledAppsJson()` mediante JNI.
+4. Kotlin consulta `ACTION_MAIN + CATEGORY_LAUNCHER`, obtiene las etiquetas y convierte los iconos del launcher a PNG.
+5. Los errores al cargar iconos individuales se aíslan para que una app eliminada no interrumpa todo el catálogo.
+6. Kotlin devuelve JSON con etiqueta, paquete, actividad e icono PNG en Base64.
+7. Rust decodifica cada icono a una imagen RGBA de Slint y publica el modelo en la ventana.
+8. La búsqueda Slint emite `search_changed`; Rust filtra la instantánea en memoria.
+9. Al tocar una fila, Rust programa `launchInstalledApp(package, activity)` en el hilo principal de Java.
 
-## Build and verification
+## Build y verificación
 
-The Android workflow builds the `vitreo-android` cdylib for `arm64-v8a`, packages it in the Gradle app, and uploads a debug APK artifact. A successful CI run is required before treating the APK as validated. The APK is not a Play Store release and is not signed with a production key.
+El workflow Android compila el `vitreo-android` cdylib para `arm64-v8a`, lo empaqueta con Gradle y sube un APK debug como artefacto. El backend Android de Slint necesita localizar `android.jar`; CI exporta explícitamente `ANDROID_JAR` junto con las rutas del NDK.
 
-## Scope
+Se necesita una ejecución CI satisfactoria y una prueba en dispositivo físico antes de considerar validado el APK. No es una release de Play Store ni está firmado con una clave de producción.
 
-This bridge provides installed-app discovery, app labels, Android launcher icons, live text filtering and app launching. Home-screen arrangement, persistent favorites/Dock, folders, widgets, notification access and release signing remain separate implementation work.
+## Alcance
+
+El puente proporciona descubrimiento de aplicaciones, etiquetas, iconos, filtrado de texto y apertura de actividades. La cuadrícula Home, el Dock editable, carpetas, persistencia, widgets, notificaciones, refresco por ciclo de vida y firma de release son trabajo independiente pendiente.
