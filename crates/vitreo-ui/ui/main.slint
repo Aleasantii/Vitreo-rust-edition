@@ -1,4 +1,4 @@
-import { Button, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { VerticalBox, HorizontalBox, ScrollView } from "std-widgets.slint";
 
 export struct LauncherApp {
     id: string,
@@ -41,6 +41,7 @@ export component MainWindow inherits Window {
     background: #0b101b;
 
     callback app_activated(string app_id);
+    callback search_changed(string query);
     in-out property <string> search_text: "";
     in-out property <[LauncherApp]> apps: [];
     in-out property <int> app_count: 0;
@@ -83,7 +84,7 @@ export component MainWindow inherits Window {
                     placeholder-text: "Buscar aplicaciones instaladas";
                     color: #f4f6fb;
                     font-size: 13px;
-                    edited => { root.search_text = self.text; }
+                    edited => { root.search_text = self.text; root.search_changed(self.text); }
                 }
             }
         }
