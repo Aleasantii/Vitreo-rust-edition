@@ -1,0 +1,48 @@
+pub mod app;
+pub mod folder;
+pub mod layout;
+pub mod state;
+pub mod theme;
+
+#[cfg(test)]
+mod tests {
+    use crate::{app::{AppId, AppInfo}, layout::{Dock, HomeLayout, LayoutError, LayoutOp}, state::LauncherState};
+
+    fn app(id: &str, label: &str) -> AppInfo {
+        AppInfo { id: AppId(id.into()), label: label.into(), package_name: format!("dev.test.{id}"), activity_name: format!("{id}.Main") }
+    }
+
+    #[test]
+    fn dock_has_four_slots_and_does_not_evict() {
+        let mut layout = HomeLayout::default();
+        for id in ["a", "b", "c", "d"] { layout.apply(LayoutOp::AddToDock(app(id, id))).unwrap(); }
+        assert_eq!(layout.dock.items.len(), Dock::CAPACITY);
+        assert_eq!(layout.apply(LayoutOp::AddToDock(app("e", "e"))), Err(LayoutError::DockFull));
+        assert_eq!(layout.dock.items[0].id, AppId("a".into()));
+    }
+
+    #[test]
+    fn moving_between_home_and_dock_does_not_duplicate() {
+        let mut layout = HomeLayout::default();
+        layout.apply(LayoutOp::AddToHome(app("camera", "Camera"))).unwrap();
+        layout.apply(LayoutOp::AddToDock(app("camera", "Camera"))).unwrap();
+        assert!(layout.home.is_empty());
+        assert_eq!(layout.dock.items.len(), 1);
+        layout.apply(LayoutOp::AddToHome(app("camera", "Camera"))).unwrap();
+        assert!(layout.dock.items.is_empty());
+        assert_eq!(layout.home.len(), 1);
+    }
+
+    #[test]
+    fn search_and_folder_rules_work() {
+        let mut state = LauncherState::default();
+        state.catalog.push(app("camera", "Cámara"));
+        assert_eq!(state.search("CÁM").len(), 1);
+        assert!(state.create_folder("media", "Multimedia"));
+        assert!(state.add_to_folder("media", AppId("camera".into())));
+        assert!(!state.add_to_folder("media", AppId("camera".into())));
+        state.remove_app(&AppId("camera".into()));
+        assert!(state.catalog.is_empty());
+        assert!(state.folders[0].apps.is_empty());
+    }
+}
