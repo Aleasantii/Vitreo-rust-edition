@@ -84,7 +84,6 @@ export component MainWindow inherits Window {
                 LineEdit {
                     text: root.search_text;
                     placeholder-text: "Buscar aplicaciones instaladas";
-                    color: #f4f6fb;
                     font-size: 13px;
                     edited => { root.search_text = self.text; root.search_changed(self.text); }
                 }
