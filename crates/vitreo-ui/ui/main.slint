@@ -26,9 +26,11 @@ component AppRow inherits Rectangle {
             Text { text: root.app.label; color: #f3f6ff; font-size: 14px; vertical-alignment: center; }
             Text { text: "Aplicación instalada"; color: #8fa0ba; font-size: 10px; }
         }
-        TouchArea {
-            clicked => { root.activated(root.app.id); }
-        }
+    }
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        clicked => { root.activated(root.app.id); }
     }
 }
 
