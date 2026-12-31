@@ -53,13 +53,20 @@ object AndroidAppCatalog {
         val result = JSONArray()
         val pm = activity.packageManager
         discover(activity).forEach { app ->
+            // A package can be removed or updated between discovery and icon loading.
+            // One stale icon must not abort the entire launcher catalog.
+            val icon = runCatching {
+                pm.getActivityIcon(android.content.ComponentName(app.packageName, app.activityName))
+            }.getOrNull() ?: return@forEach
+
+            val encodedIcon = runCatching { drawableAsBase64(icon) }.getOrNull()
+                ?: return@forEach
+
             val item = JSONObject()
                 .put("label", app.label)
                 .put("packageName", app.packageName)
                 .put("activityName", app.activityName)
-                .put("iconBase64", drawableAsBase64(pm.getActivityIcon(
-                    android.content.ComponentName(app.packageName, app.activityName)
-                )))
+                .put("iconBase64", encodedIcon)
             result.put(item)
         }
         return result.toString()
