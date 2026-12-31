@@ -1,4 +1,4 @@
-import { VerticalBox, HorizontalBox, ScrollView } from "std-widgets.slint";
+import { VerticalBox, HorizontalBox, ScrollView, LineEdit } from "std-widgets.slint";
 
 export struct LauncherApp {
     id: string,
@@ -81,7 +81,7 @@ export component MainWindow inherits Window {
                 padding-right: 12px;
                 spacing: 8px;
                 Text { text: "⌕"; color: #aab9d0; font-size: 22px; }
-                TextInput {
+                LineEdit {
                     text: root.search_text;
                     placeholder-text: "Buscar aplicaciones instaladas";
                     color: #f4f6fb;
