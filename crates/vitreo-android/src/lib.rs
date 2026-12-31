@@ -45,7 +45,7 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     let apps = records.into_iter().filter_map(to_slint_app).collect::<Vec<_>>();
     let saved_dock_ids = load_dock_ids(&vm, &activity).unwrap_or_default();
     let mut initial_dock = saved_dock_ids.iter()
-        .filter_map(|id| apps.iter().find(|app| &app.id == id).cloned())
+        .filter_map(|id| apps.iter().find(|app| app.id.to_string() == *id).cloned())
         .take(4)
         .collect::<Vec<_>>();
     if initial_dock.is_empty() {
@@ -54,7 +54,11 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
 
     let dock = Rc::new(RefCell::new(initial_dock));
     let all_apps = Rc::new(apps);
-    let initial_home = all_apps.iter().skip(4).cloned().collect::<Vec<_>>();
+    let initial_dock_ids = dock.borrow().iter().map(|item| item.id.to_string()).collect::<Vec<_>>();
+    let initial_home = all_apps.iter()
+        .filter(|item| !initial_dock_ids.iter().any(|id| id == &item.id.to_string()))
+        .cloned()
+        .collect::<Vec<_>>();
     ui.set_app_count(all_apps.len() as i32);
     ui.set_apps(ModelRc::new(VecModel::from(initial_home)));
     ui.set_dock_apps(ModelRc::new(VecModel::from(dock.borrow().clone())));
