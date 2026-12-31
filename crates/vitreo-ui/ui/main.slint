@@ -1,88 +1,110 @@
 import { Button, VerticalBox, HorizontalBox } from "std-widgets.slint";
 
-component AppIcon inherits Rectangle {
-    in property <string> glyph: "◇";
-    in property <string> caption: "App";
-    in property <color> tile-color: #303b52;
-    callback activated();
-    width: 70px; height: 88px; background: transparent;
-    VerticalBox {
-        spacing: 6px; alignment: center;
-        Rectangle {
-            width: 58px; height: 58px; border-radius: 17px;
-            background: root.tile-color; border-width: 1px; border-color: #ffffff22;
-            Text { text: root.glyph; color: white; font-size: 27px; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { clicked => { root.activated(); } }
+export struct LauncherApp {
+    id: string,
+    label: string,
+    icon: image,
+}
+
+component AppRow inherits Rectangle {
+    in property <LauncherApp> app;
+    callback activated(string app_id);
+    height: 66px;
+    background: #182337;
+    border-radius: 17px;
+    HorizontalBox {
+        padding: 8px;
+        spacing: 12px;
+        Image {
+            source: root.app.icon;
+            width: 48px;
+            height: 48px;
+            image-fit: contain;
         }
-        Text { text: root.caption; color: #f0f3fa; font-size: 10px; horizontal-alignment: center; overflow: elide; }
+        VerticalBox {
+            alignment: center;
+            Text { text: root.app.label; color: #f3f6ff; font-size: 14px; vertical-alignment: center; }
+            Text { text: "Aplicación instalada"; color: #8fa0ba; font-size: 10px; }
+        }
+        TouchArea {
+            clicked => { root.activated(root.app.id); }
+        }
     }
 }
+
 export component MainWindow inherits Window {
-    title: "Vitreo Rust Edition"; width: 900px; height: 620px;
-    min-width: 360px; min-height: 520px; background: #0b101b;
+    title: "Vitreo Rust Edition";
+    width: 900px;
+    height: 700px;
+    min-width: 360px;
+    min-height: 520px;
+    background: #0b101b;
+
     callback app_activated(string app_id);
-    callback library_requested();
-    callback search_requested(string query);
     in-out property <string> search_text: "";
+    in-out property <[LauncherApp]> apps: [];
+    in-out property <int> app_count: 0;
+
     VerticalBox {
-        padding: 22px; spacing: 15px;
+        padding: 22px;
+        spacing: 14px;
         HorizontalBox {
-            height: 28px; alignment: space-between;
+            height: 28px;
+            alignment: space-between;
             Text { text: "9:41"; color: #f5f7ff; font-size: 13px; font-weight: 700; }
             Text { text: "V I T R E O"; color: #e9efff; font-size: 13px; font-weight: 700; }
             Text { text: "●  Wi-Fi   ▰"; color: #cbd5e7; font-size: 11px; }
         }
         Rectangle {
-            height: 142px; border-radius: 26px; background: #19263a;
-            border-width: 1px; border-color: #60738e55;
+            height: 126px;
+            border-radius: 26px;
+            background: #19263a;
+            border-width: 1px;
+            border-color: #60738e55;
             VerticalBox {
-                padding: 20px; spacing: 7px;
+                padding: 18px;
+                spacing: 7px;
                 Text { text: "VITREO RUST EDITION"; color: #9eafca; font-size: 10px; }
                 Text { text: "Tu espacio.\nA tu manera."; color: white; font-size: 26px; font-weight: 700; }
-                Text { text: "Liquid Glass · Diseño ligero"; color: #b6c4d9; font-size: 11px; }
+                Text { text: "Liquid Glass · Ligero y personal"; color: #b6c4d9; font-size: 11px; }
             }
         }
         Rectangle {
-            height: 42px; border-radius: 21px; background: #202b3d;
+            height: 44px;
+            border-radius: 22px;
+            background: #202b3d;
             HorizontalBox {
-                padding-left: 15px; padding-right: 12px; spacing: 8px;
+                padding-left: 15px;
+                padding-right: 12px;
+                spacing: 8px;
                 Text { text: "⌕"; color: #aab9d0; font-size: 22px; }
                 TextInput {
-                    text: root.search_text; placeholder-text: "Buscar apps"; color: #f4f6fb; font-size: 13px;
+                    text: root.search_text;
+                    placeholder-text: "Buscar aplicaciones instaladas";
+                    color: #f4f6fb;
+                    font-size: 13px;
                     edited => { root.search_text = self.text; }
-                    accepted => { root.search_requested(root.search_text); }
                 }
             }
         }
-        Text { text: "FAVORITAS"; color: #a8b7ce; font-size: 10px; font-weight: 700; }
-        HorizontalBox {
-            alignment: space-between; spacing: 8px;
-            AppIcon { glyph: "✆"; caption: "Teléfono"; tile-color: #247e65; activated => { root.app_activated("phone"); } }
-            AppIcon { glyph: "✉"; caption: "Mensajes"; tile-color: #3478b9; activated => { root.app_activated("messages"); } }
-            AppIcon { glyph: "◉"; caption: "Fotos"; tile-color: #7657a7; activated => { root.app_activated("photos"); } }
-            AppIcon { glyph: "◎"; caption: "Cámara"; tile-color: #53647b; activated => { root.app_activated("camera"); } }
-            AppIcon { glyph: "⚙"; caption: "Ajustes"; tile-color: #596477; activated => { root.app_activated("settings"); } }
-        }
-        Rectangle { height: 1px; background: #ffffff18; }
         HorizontalBox {
             alignment: space-between;
-            Text { text: "DOCK"; color: #a8b7ce; font-size: 10px; font-weight: 700; }
-            Text { text: "4 espacios"; color: #71819a; font-size: 10px; }
+            Text { text: "TUS APLICACIONES"; color: #a8b7ce; font-size: 10px; font-weight: 700; }
+            Text { text: "\{root.app_count} aplicaciones"; color: #71819a; font-size: 10px; }
         }
-        Rectangle {
-            height: 104px; border-radius: 28px; background: #27344a;
-            HorizontalBox {
-                alignment: space-evenly; padding: 8px;
-                AppIcon { glyph: "✆"; caption: "Teléfono"; tile-color: #247e65; activated => { root.app_activated("phone"); } }
-                AppIcon { glyph: "✉"; caption: "Mensajes"; tile-color: #3478b9; activated => { root.app_activated("messages"); } }
-                AppIcon { glyph: "◉"; caption: "Fotos"; tile-color: #7657a7; activated => { root.app_activated("photos"); } }
-                AppIcon { glyph: "⚙"; caption: "Ajustes"; tile-color: #596477; activated => { root.app_activated("settings"); } }
+        ScrollView {
+            viewport-width: 100%;
+            VerticalBox {
+                spacing: 7px;
+                for app in root.apps: AppRow {
+                    app: app;
+                    activated(id) => { root.app_activated(id); }
+                }
             }
         }
         HorizontalBox {
             alignment: center;
-            Text { text: "Explora tus aplicaciones"; color: #71819a; font-size: 10px; }
-            Button { text: "Biblioteca"; clicked => { root.library_requested(); } }
+            Text { text: "Vitreo · Rust + Slint"; color: #71819a; font-size: 10px; }
         }
     }
 }
