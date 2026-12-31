@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.home_screen" android:required="false" />
+    <application android:allowBackup="false" android:label="Vitreo Rust Edition" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".VitreoActivity" android:label="Vitreo" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+            <meta-data android:name="android.app.lib_name" android:value="vitreo_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
