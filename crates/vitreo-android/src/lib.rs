@@ -119,6 +119,36 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
         }
     });
 
+    let weak = ui.as_weak();
+    let dock_state = dock.clone();
+    let catalog = all_apps.clone();
+    let persist_vm = vm.clone();
+    let persist_activity = activity.clone();
+    ui.on_remove_from_dock(move |app_id| {
+        let mut docked = dock_state.borrow_mut();
+        docked.retain(|item| item.id != app_id);
+        let dock_snapshot = docked.clone();
+        drop(docked);
+        let ids = dock_snapshot.iter().map(|item| item.id.to_string()).collect::<Vec<_>>();
+        if let Err(error) = save_dock_ids(&persist_vm, &persist_activity, &ids) {
+            eprintln!("Vitreo: could not persist dock layout: {error}");
+        }
+        if let Some(window) = weak.upgrade() {
+            let query = window.get_search_text().trim().to_lowercase();
+            let dock_ids = dock_snapshot.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
+            let home = catalog.iter()
+                .filter(|item| !dock_ids.iter().any(|id| id == &item.id))
+                .filter(|item| query.is_empty()
+                    || item.label.to_lowercase().contains(&query)
+                    || item.id.to_lowercase().contains(&query))
+                .cloned()
+                .collect::<Vec<_>>();
+            window.set_app_count(home.len() as i32 + dock_snapshot.len() as i32);
+            window.set_apps(ModelRc::new(VecModel::from(home)));
+            window.set_dock_apps(ModelRc::new(VecModel::from(dock_snapshot)));
+        }
+    });
+
     let android_app = app.clone();
     let callback_vm = vm.clone();
     let callback_activity = activity.clone();
