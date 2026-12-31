@@ -99,10 +99,23 @@ impl LauncherState {
         true
     }
 
+    /// Delete a folder and return its still-installed apps to the Home screen.
     pub fn remove_folder(&mut self, folder_id: &str) -> bool {
-        let previous_len = self.folders.len();
-        self.folders.retain(|folder| folder.id != folder_id);
-        previous_len != self.folders.len()
+        let Some(index) = self.folders.iter().position(|folder| folder.id == folder_id) else {
+            return false;
+        };
+        let folder = self.folders.remove(index);
+        for app_id in folder.apps {
+            if self.layout.dock.items.iter().any(|app| app.id == app_id)
+                || self.layout.home.iter().any(|app| app.id == app_id)
+            {
+                continue;
+            }
+            if let Some(app) = self.catalog.iter().find(|app| app.id == app_id).cloned() {
+                self.layout.home.push(app);
+            }
+        }
+        true
     }
     pub fn remove_app(&mut self, id: &AppId) {
         self.catalog.retain(|a| &a.id != id);
