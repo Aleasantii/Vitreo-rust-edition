@@ -97,6 +97,8 @@ mod tests {
         assert!(state.remove_folder("other"));
         assert_eq!(state.folders.len(), 1);
         assert!(state.folders[0].apps.is_empty());
+        assert_eq!(state.layout.home.len(), 1);
+        assert_eq!(state.layout.home[0].id, AppId("camera".into()));
         state.remove_app(&AppId("camera".into()));
         assert!(state.catalog.is_empty());
         assert!(state.folders[0].apps.is_empty());
