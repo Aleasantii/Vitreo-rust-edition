@@ -52,12 +52,53 @@ impl LauncherState {
     }
     pub fn create_folder(&mut self, id: impl Into<String>, name: impl Into<String>) -> bool {
         let id = id.into();
-        if id.trim().is_empty() || self.folders.iter().any(|f| f.id == id) { return false; }
-        self.folders.push(AppFolder::new(id, name)); true
+        let name = name.into();
+        if id.trim().is_empty() || name.trim().is_empty()
+            || self.folders.iter().any(|f| f.id == id)
+        {
+            return false;
+        }
+        self.folders.push(AppFolder::new(id, name));
+        true
     }
+
+    /// Move an installed app into exactly one folder, removing it from Home,
+    /// Dock, and any previous folder membership.
     pub fn add_to_folder(&mut self, folder_id: &str, app_id: AppId) -> bool {
-        if !self.catalog.iter().any(|a| a.id == app_id) { return false; }
-        self.folders.iter_mut().find(|f| f.id == folder_id).map(|f| f.add(app_id)).unwrap_or(false)
+        if !self.catalog.iter().any(|app| app.id == app_id)
+            || !self.folders.iter().any(|folder| folder.id == folder_id)
+        {
+            return false;
+        }
+
+        for folder in &mut self.folders {
+            folder.remove(&app_id);
+        }
+        self.layout.home.retain(|app| app.id != app_id);
+        self.layout.dock.items.retain(|app| app.id != app_id);
+
+        self.folders
+            .iter_mut()
+            .find(|folder| folder.id == folder_id)
+            .is_some_and(|folder| folder.add(app_id))
+    }
+
+    pub fn rename_folder(&mut self, folder_id: &str, new_name: impl Into<String>) -> bool {
+        let new_name = new_name.into();
+        if new_name.trim().is_empty() {
+            return false;
+        }
+        let Some(folder) = self.folders.iter_mut().find(|folder| folder.id == folder_id) else {
+            return false;
+        };
+        folder.name = new_name;
+        true
+    }
+
+    pub fn remove_folder(&mut self, folder_id: &str) -> bool {
+        let previous_len = self.folders.len();
+        self.folders.retain(|folder| folder.id != folder_id);
+        previous_len != self.folders.len()
     }
     pub fn remove_app(&mut self, id: &AppId) {
         self.catalog.retain(|a| &a.id != id);
