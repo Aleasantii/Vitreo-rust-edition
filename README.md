@@ -1,12 +1,21 @@
 # Vitreo Rust Edition
 
-Launcher Android experimental construido con Rust y Slint. Proyecto independiente; no reutiliza código ni recursos gráficos del launcher original.
+Launcher Android experimental construido con Rust y Slint. Proyecto independiente, diseñado inicialmente para dispositivos ARM64.
 
-## Estado real
+## Estado actual
 
-La base Android ya incluye descubrimiento de actividades lanzables, lectura de iconos, búsqueda en memoria y apertura de aplicaciones desde Slint mediante JNI. El flujo de compilación genera un APK debug para ARM64 cuando GitHub Actions termina correctamente.
+La aplicación Android ya contiene:
+- Descubrimiento de actividades con categoría `MAIN/LAUNCHER` mediante PackageManager.
+- Lectura y visualización de iconos reales de Android.
+- Búsqueda local de aplicaciones.
+- Apertura de aplicaciones mediante un puente JNI entre Slint/Rust y Kotlin.
+- Cuadrícula de aplicaciones y Dock de hasta cuatro elementos.
+- Añadir y quitar aplicaciones del Dock.
+- Persistencia de los identificadores del Dock mediante SharedPreferences.
 
-**No es todavía un launcher completo ni una release validada en dispositivo.** La pantalla actual es una vista de aplicaciones; Home editable, Dock, carpetas, persistencia, ajustes y pruebas físicas siguen pendientes.
+El núcleo Rust incluye modelos y reglas para catálogo, Home, Dock, carpetas y temas. Las reglas de carpetas se están reforzando con pruebas; todavía no están conectadas a controles de la interfaz.
+
+**No se debe considerar una versión final hasta que el workflow Android termine en verde, se descargue e inspeccione el APK y se instale y pruebe en un dispositivo real.** La validación física en una Lenovo Tab M11 aún está pendiente.
 
 ## Arquitectura
 
@@ -16,27 +25,29 @@ La base Android ya incluye descubrimiento de actividades lanzables, lectura de i
 - `vitreo-android`: entrada nativa, integración JNI y adaptación del catálogo a Slint.
 - `platform/android`: empaquetado Gradle, manifiesto y puente Kotlin.
 
-## Compilación y verificación
+## Compilación local
 
 Desktop:
 
 ```sh
 cargo test --workspace
+cargo check -p vitreo-ui
 cargo run -p vitreo-ui
 ```
 
-Android requiere Rust stable, el target `aarch64-linux-android`, Android SDK Platform 36, NDK r30, JDK 17 y `cargo-ndk`. El workflow de GitHub Actions construye la biblioteca nativa, ejecuta Gradle y publica el APK debug como artefacto temporal.
+Android requiere Rust stable, el target `aarch64-linux-android`, Android SDK Platform 36, NDK r30, JDK 17 y `cargo-ndk`. El workflow de GitHub Actions construye la biblioteca nativa, ejecuta Gradle y publica un APK debug como artefacto temporal cuando todas las comprobaciones pasan.
 
-Una compilación CI correcta demuestra que el paquete se ha generado; no sustituye la instalación y prueba en una tablet real. El APK debug no está firmado para distribución de producción.
+El APK debug no está firmado para distribución de producción. Una compilación CI correcta demuestra que el paquete se ha generado, pero no sustituye la instalación y prueba en una tablet real.
 
 ## Trabajo pendiente
 
-1. Pantalla Home con cuadrícula, Dock editable y gestos.
-2. Persistencia local y restauración del diseño.
-3. Carpetas y favoritos conectados a la interfaz.
-4. Refresco del catálogo al volver a primer plano y tras instalar/desinstalar apps.
-5. Ajustes y temas funcionales.
-6. Accesibilidad, consumo de memoria/batería y pruebas en dispositivos reales.
-7. Firma de release y distribución.
+1. Ejecutar y corregir las pruebas de workspace y compilación cruzada Android.
+2. Conectar carpetas a la interfaz: crear, renombrar, abrir, mover apps y eliminar.
+3. Permitir reordenar Home y Dock mediante controles accesibles.
+4. Persistir y restaurar el diseño completo, no solo el Dock.
+5. Actualizar el catálogo al volver a primer plano y después de instalar/desinstalar aplicaciones.
+6. Añadir ajustes y temas funcionales.
+7. Revisar accesibilidad, orientación, consumo de memoria/batería y comportamiento como HOME en hardware real.
+8. Preparar firma de release y distribución.
 
 Android conserva bajo control del sistema Recents, autenticación segura, gestos y superficies privilegiadas.
