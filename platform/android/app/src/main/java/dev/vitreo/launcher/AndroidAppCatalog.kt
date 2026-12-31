@@ -3,7 +3,14 @@ package dev.vitreo.launcher
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.text.Collator
 import java.util.Locale
 
@@ -19,10 +26,7 @@ object AndroidAppCatalog {
     fun discover(activity: VitreoActivity): List<InstalledLauncherApp> {
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = if (Build.VERSION.SDK_INT >= 33) {
-            activity.packageManager.queryIntentActivities(
-                query,
-                PackageManager.ResolveInfoFlags.of(0L),
-            )
+            activity.packageManager.queryIntentActivities(query, PackageManager.ResolveInfoFlags.of(0L))
         } else {
             @Suppress("DEPRECATION")
             activity.packageManager.queryIntentActivities(query, 0)
@@ -44,11 +48,40 @@ object AndroidAppCatalog {
         }
     }
 
-    fun launch(activity: VitreoActivity, app: InstalledLauncherApp): Boolean {
+    /** JSON bridge consumed by Rust through JNI. Includes the real Android launcher icon. */
+    fun discoverAsJson(activity: VitreoActivity): String {
+        val result = JSONArray()
+        val pm = activity.packageManager
+        discover(activity).forEach { app ->
+            val item = JSONObject()
+                .put("label", app.label)
+                .put("packageName", app.packageName)
+                .put("activityName", app.activityName)
+                .put("iconBase64", drawableAsBase64(pm.getActivityIcon(
+                    android.content.ComponentName(app.packageName, app.activityName)
+                )))
+            result.put(item)
+        }
+        return result.toString()
+    }
+
+    private fun drawableAsBase64(drawable: Drawable): String {
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+        return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+
+    fun launch(activity: VitreoActivity, packageName: String, activityName: String): Boolean {
         return try {
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClassName(app.packageName, app.activityName)
+                .setClassName(packageName, activityName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(intent)
             true
