@@ -1,0 +1,5 @@
+/target
+/platform/android/.gradle
+/platform/android/app/build
+/platform/android/app/src/main/jniLibs
+*.apk
