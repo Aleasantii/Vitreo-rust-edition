@@ -10,7 +10,7 @@ use serde::Deserialize;
 #[cfg(target_os = "android")]
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 #[cfg(target_os = "android")]
-use std::{rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 #[cfg(target_os = "android")]
 use vitreo_ui::LauncherApp;
 
@@ -43,8 +43,16 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     let activity = create_activity_global_ref(&vm, &app)?;
     let records = discover_apps(&vm, &activity)?;
     let apps = records.into_iter().filter_map(to_slint_app).collect::<Vec<_>>();
+    let saved_dock_ids = load_dock_ids(&vm, &activity).unwrap_or_default();
+    let mut initial_dock = saved_dock_ids.iter()
+        .filter_map(|id| apps.iter().find(|app| &app.id == id).cloned())
+        .take(4)
+        .collect::<Vec<_>>();
+    if initial_dock.is_empty() {
+        initial_dock.extend(apps.iter().take(4).cloned());
+    }
 
-    let dock = Rc::new(RefCell::new(apps.iter().take(4).cloned().collect::<Vec<_>>()));
+    let dock = Rc::new(RefCell::new(initial_dock));
     let all_apps = Rc::new(apps);
     let initial_home = all_apps.iter().skip(4).cloned().collect::<Vec<_>>();
     ui.set_app_count(all_apps.len() as i32);
@@ -74,6 +82,8 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     let weak = ui.as_weak();
     let dock_state = dock.clone();
     let catalog = all_apps.clone();
+    let persist_vm = vm.clone();
+    let persist_activity = activity.clone();
     ui.on_add_to_dock(move |app_id| {
         let Some(app) = catalog.iter().find(|item| item.id == app_id).cloned() else {
             return;
@@ -85,6 +95,10 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
         docked.push(app);
         let dock_snapshot = docked.clone();
         drop(docked);
+        let ids = dock_snapshot.iter().map(|item| item.id.to_string()).collect::<Vec<_>>();
+        if let Err(error) = save_dock_ids(&persist_vm, &persist_activity, &ids) {
+            eprintln!("Vitreo: could not persist dock layout: {error}");
+        }
         if let Some(window) = weak.upgrade() {
             let query = window.get_search_text().trim().to_lowercase();
             let dock_ids = dock_snapshot.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
@@ -143,6 +157,45 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     });
 
     ui.run()?;
+    Ok(())
+}
+
+
+#[cfg(target_os = "android")]
+fn load_dock_ids(
+    vm: &JavaVM,
+    activity: &GlobalRef,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut env = vm.attach_current_thread()?;
+    let result = env.call_method(
+        activity.as_obj(),
+        "loadDockIdsJson",
+        "()Ljava/lang/String;",
+        &[],
+    )?.l()?;
+    let json = JString::from(result);
+    let json = env.get_string(&json)?.to_string_lossy().into_owned();
+    Ok(serde_json::from_str(&json)?)
+}
+
+#[cfg(target_os = "android")]
+fn save_dock_ids(
+    vm: &JavaVM,
+    activity: &GlobalRef,
+    ids: &[String],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let json = serde_json::to_string(ids)?;
+    let mut env = vm.attach_current_thread()?;
+    let value = env.new_string(json)?;
+    let saved = env.call_method(
+        activity.as_obj(),
+        "saveDockIdsJson",
+        "(Ljava/lang/String;)Z",
+        &[(&value).into()],
+    )?.z()?;
+    if !saved {
+        return Err("Android SharedPreferences commit failed".into());
+    }
     Ok(())
 }
 
