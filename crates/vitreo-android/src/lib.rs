@@ -1,13 +1,16 @@
 #[cfg(target_os = "android")]
 use base64::Engine as _;
 #[cfg(target_os = "android")]
-use jni::{objects::{JObject, JString}, JavaVM};
+use jni::{
+    objects::{GlobalRef, JObject, JString},
+    JavaVM,
+};
 #[cfg(target_os = "android")]
 use serde::Deserialize;
 #[cfg(target_os = "android")]
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 #[cfg(target_os = "android")]
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 #[cfg(target_os = "android")]
 use vitreo_ui::LauncherApp;
 
@@ -33,8 +36,14 @@ fn android_main(app: slint::android::AndroidApp) {
 fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
     slint::android::init(app.clone())?;
     let ui = vitreo_ui::create_window()?;
-    let records = discover_apps(&app)?;
+
+    // Convert Android's borrowed activity handle into a JNI GlobalRef once.
+    // The global reference remains valid while Slint dispatches callbacks.
+    let vm = Arc::new(unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? });
+    let activity = create_activity_global_ref(&vm, &app)?;
+    let records = discover_apps(&vm, &activity)?;
     let apps = records.into_iter().filter_map(to_slint_app).collect::<Vec<_>>();
+
     ui.set_app_count(apps.len() as i32);
     ui.set_apps(ModelRc::new(VecModel::from(apps.clone())));
 
@@ -43,10 +52,14 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     let searchable_apps = searchable.clone();
     ui.on_search_changed(move |query| {
         let needle = query.trim().to_lowercase();
-        let filtered = searchable_apps.iter().filter(|item| {
-            item.label.to_lowercase().contains(&needle)
-                || item.id.to_lowercase().contains(&needle)
-        }).cloned().collect::<Vec<_>>();
+        let filtered = searchable_apps
+            .iter()
+            .filter(|item| {
+                item.label.to_lowercase().contains(&needle)
+                    || item.id.to_lowercase().contains(&needle)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
         if let Some(window) = weak.upgrade() {
             window.set_app_count(filtered.len() as i32);
             window.set_apps(ModelRc::new(VecModel::from(filtered)));
@@ -54,25 +67,43 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     });
 
     let android_app = app.clone();
+    let callback_vm = vm.clone();
+    let callback_activity = activity.clone();
     ui.on_app_activated(move |app_id| {
-        let Some((package_name, activity_name)) = app_id.split_once('|') else { return };
+        let Some((package_name, activity_name)) = app_id.split_once('|') else {
+            return;
+        };
         let package_name = package_name.to_owned();
         let activity_name = activity_name.to_owned();
-        let vm_ptr = android_app.vm_as_ptr() as usize;
-        let activity_ptr = android_app.activity_as_ptr() as usize;
+        let vm = callback_vm.clone();
+        let activity = callback_activity.clone();
+
         android_app.run_on_java_main_thread(Box::new(move || {
-            let vm = unsafe { JavaVM::from_raw(vm_ptr as *mut jni::sys::JavaVM) };
-            let Ok(vm) = vm else { return };
-            let Ok(mut env) = vm.attach_current_thread() else { return };
-            let activity = unsafe { JObject::from_raw(activity_ptr as jni::sys::jobject) };
-            let Ok(package) = env.new_string(package_name) else { return };
-            let Ok(component) = env.new_string(activity_name) else { return };
-            let _ = env.call_method(
-                &activity,
+            let Ok(mut env) = vm.attach_current_thread() else {
+                eprintln!("Vitreo: could not attach to the Android Java VM");
+                return;
+            };
+            let Ok(package) = env.new_string(package_name) else {
+                eprintln!("Vitreo: could not allocate package name");
+                return;
+            };
+            let Ok(component) = env.new_string(activity_name) else {
+                eprintln!("Vitreo: could not allocate activity name");
+                return;
+            };
+            match env.call_method(
+                activity.as_obj(),
                 "launchInstalledApp",
                 "(Ljava/lang/String;Ljava/lang/String;)Z",
                 &[(&package).into(), (&component).into()],
-            );
+            ) {
+                Ok(result) => match result.z() {
+                    Ok(true) => {}
+                    Ok(false) => eprintln!("Vitreo: Android refused to launch the selected app"),
+                    Err(error) => eprintln!("Vitreo: invalid launch result: {error}"),
+                },
+                Err(error) => eprintln!("Vitreo: launch bridge failed: {error}"),
+            }
         }));
     });
 
@@ -81,11 +112,35 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
 }
 
 #[cfg(target_os = "android")]
-fn discover_apps(app: &slint::android::AndroidApp) -> Result<Vec<AndroidAppRecord>, Box<dyn std::error::Error>> {
-    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
+fn create_activity_global_ref(
+    vm: &JavaVM,
+    app: &slint::android::AndroidApp,
+) -> Result<GlobalRef, Box<dyn std::error::Error>> {
     let mut env = vm.attach_current_thread()?;
-    let activity = unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
-    let result = env.call_method(&activity, "discoverInstalledAppsJson", "()Ljava/lang/String;", &[])?.l()?;
+
+    // AndroidApp owns this activity handle. JObject::from_raw would normally
+    // delete it on drop, so prevent that and retain our own JNI global ref.
+    let borrowed_activity =
+        unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
+    let global = env.new_global_ref(&borrowed_activity)?;
+    std::mem::forget(borrowed_activity);
+    Ok(global)
+}
+
+#[cfg(target_os = "android")]
+fn discover_apps(
+    vm: &JavaVM,
+    activity: &GlobalRef,
+) -> Result<Vec<AndroidAppRecord>, Box<dyn std::error::Error>> {
+    let mut env = vm.attach_current_thread()?;
+    let result = env
+        .call_method(
+            activity.as_obj(),
+            "discoverInstalledAppsJson",
+            "()Ljava/lang/String;",
+            &[],
+        )?
+        .l()?;
     let json = JString::from(result);
     let json = env.get_string(&json)?.to_string_lossy().into_owned();
     Ok(serde_json::from_str(&json)?)
@@ -93,7 +148,9 @@ fn discover_apps(app: &slint::android::AndroidApp) -> Result<Vec<AndroidAppRecor
 
 #[cfg(target_os = "android")]
 fn to_slint_app(record: AndroidAppRecord) -> Option<LauncherApp> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(record.icon_base64.as_bytes()).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(record.icon_base64.as_bytes())
+        .ok()?;
     let rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
     let (width, height) = rgba.dimensions();
     let pixels = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), width, height);
