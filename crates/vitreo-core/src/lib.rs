@@ -61,10 +61,21 @@ mod tests {
     fn search_and_folder_rules_work() {
         let mut state = LauncherState::default();
         state.catalog.push(app("camera", "Cámara"));
+        state.layout.apply(LayoutOp::AddToHome(app("camera", "Cámara"))).unwrap();
         assert_eq!(state.search("CÁM").len(), 1);
         assert!(state.create_folder("media", "Multimedia"));
+        assert!(!state.create_folder("empty-name", "  "));
         assert!(state.add_to_folder("media", AppId("camera".into())));
+        assert!(state.layout.home.is_empty());
         assert!(!state.add_to_folder("media", AppId("camera".into())));
+        assert!(state.rename_folder("media", "Fotos"));
+        assert!(!state.rename_folder("media", " "));
+        assert!(state.create_folder("other", "Otros"));
+        assert!(state.add_to_folder("other", AppId("camera".into())));
+        assert!(state.folders[0].apps.is_empty());
+        assert_eq!(state.folders[1].apps, vec![AppId("camera".into())]);
+        assert!(state.remove_folder("other"));
+        assert!(state.folders[1].apps.is_empty());
         state.remove_app(&AppId("camera".into()));
         assert!(state.catalog.is_empty());
         assert!(state.folders[0].apps.is_empty());
