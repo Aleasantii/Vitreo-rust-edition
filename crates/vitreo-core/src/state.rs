@@ -27,9 +27,10 @@ impl LauncherState {
                 continue;
             }
             if let Some(existing) = catalog.iter_mut().find(|item| item.package_name == app.package_name) {
-                // Keep one launch target per package; prefer the first valid activity.
+                // Keep the lexicographically preferred launch target as one coherent record.
+                // Replacing the whole record prevents its ID and activity from disagreeing.
                 if app.label < existing.label {
-                    existing.label = app.label;
+                    *existing = app;
                 }
             } else {
                 catalog.push(app);
