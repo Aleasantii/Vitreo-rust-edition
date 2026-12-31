@@ -96,7 +96,6 @@ export component MainWindow inherits Window {
             Text { text: "\{root.app_count} aplicaciones"; color: #71819a; font-size: 10px; }
         }
         ScrollView {
-            viewport-width: 100%;
             VerticalBox {
                 spacing: 7px;
                 for app in root.apps: AppRow {
