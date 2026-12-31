@@ -145,7 +145,9 @@ export component MainWindow inherits Window {
         ScrollView {
             GridLayout {
                 spacing: 10px;
-                for app in root.apps: AppTile {
+                for app[index] in root.apps: AppTile {
+                    col: index.mod(4);
+                    row: index / 4;
                     app: app;
                     min-width: 100px;
                     max-width: 180px;
