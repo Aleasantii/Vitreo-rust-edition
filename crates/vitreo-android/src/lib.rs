@@ -8,7 +8,7 @@ use jni::{
 #[cfg(target_os = "android")]
 use serde::Deserialize;
 #[cfg(target_os = "android")]
-use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 #[cfg(target_os = "android")]
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 #[cfg(target_os = "android")]
