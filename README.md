@@ -3,25 +3,40 @@
 Launcher Android experimental construido con Rust y Slint. Proyecto independiente; no reutiliza código ni recursos gráficos del launcher original.
 
 ## Estado real
-Este repositorio contiene una base de desarrollo y una preview visual. **Todavía no es un launcher terminado ni tiene una APK validada.** La detección y apertura de aplicaciones Android, persistencia, widgets y notificaciones están pendientes.
+
+La base Android ya incluye descubrimiento de actividades lanzables, lectura de iconos, búsqueda en memoria y apertura de aplicaciones desde Slint mediante JNI. El flujo de compilación genera un APK debug para ARM64 cuando GitHub Actions termina correctamente.
+
+**No es todavía un launcher completo ni una release validada en dispositivo.** La pantalla actual es una vista de aplicaciones; Home editable, Dock, carpetas, persistencia, ajustes y pruebas físicas siguen pendientes.
 
 ## Arquitectura
-- `vitreo-core`: modelo de aplicaciones, Home, Dock, carpetas y temas.
-- `vitreo-ui`: interfaz Slint.
-- `vitreo-platform`: contratos para servicios Android.
-- `vitreo-android`: punto de entrada nativo.
-- `platform/android`: empaquetado Android y actividad NativeActivity.
 
-## Compilación
-Desktop: `cargo test --workspace` y `cargo run -p vitreo-ui`.
+- `vitreo-core`: modelos y reglas de aplicaciones, Home, Dock, carpetas y temas.
+- `vitreo-ui`: interfaz Slint y preview de escritorio.
+- `vitreo-platform`: contratos para servicios específicos de plataforma.
+- `vitreo-android`: entrada nativa, integración JNI y adaptación del catálogo a Slint.
+- `platform/android`: empaquetado Gradle, manifiesto y puente Kotlin.
 
-Android: requiere Rust stable, Android SDK/NDK, JDK 17 y cargo-ndk. El workflow de GitHub Actions intenta generar un APK debug arm64. El resultado de Actions es la única confirmación de compilación; una APK debug no es una release firmada.
+## Compilación y verificación
 
-## Prioridades
-1. Catálogo real de aplicaciones Android y apertura de actividades.
-2. Conectar Home, Dock, búsqueda y carpetas con la interfaz.
-3. Persistencia local.
-4. Widgets y superficies de notificaciones compatibles con las APIs Android.
-5. Optimización y pruebas en dispositivos reales.
+Desktop:
 
-Android conserva Recents, autenticación segura, gestos y superficies privilegiadas del sistema.
+```sh
+cargo test --workspace
+cargo run -p vitreo-ui
+```
+
+Android requiere Rust stable, el target `aarch64-linux-android`, Android SDK Platform 36, NDK r30, JDK 17 y `cargo-ndk`. El workflow de GitHub Actions construye la biblioteca nativa, ejecuta Gradle y publica el APK debug como artefacto temporal.
+
+Una compilación CI correcta demuestra que el paquete se ha generado; no sustituye la instalación y prueba en una tablet real. El APK debug no está firmado para distribución de producción.
+
+## Trabajo pendiente
+
+1. Pantalla Home con cuadrícula, Dock editable y gestos.
+2. Persistencia local y restauración del diseño.
+3. Carpetas y favoritos conectados a la interfaz.
+4. Refresco del catálogo al volver a primer plano y tras instalar/desinstalar apps.
+5. Ajustes y temas funcionales.
+6. Accesibilidad, consumo de memoria/batería y pruebas en dispositivos reales.
+7. Firma de release y distribución.
+
+Android conserva bajo control del sistema Recents, autenticación segura, gestos y superficies privilegiadas.
