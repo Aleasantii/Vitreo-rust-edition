@@ -44,25 +44,60 @@ fn run_android(app: slint::android::AndroidApp) -> Result<(), Box<dyn std::error
     let records = discover_apps(&vm, &activity)?;
     let apps = records.into_iter().filter_map(to_slint_app).collect::<Vec<_>>();
 
-    ui.set_app_count(apps.len() as i32);
-    ui.set_apps(ModelRc::new(VecModel::from(apps.clone())));
+    let dock = Rc::new(RefCell::new(apps.iter().take(4).cloned().collect::<Vec<_>>()));
+    let all_apps = Rc::new(apps);
+    let initial_home = all_apps.iter().skip(4).cloned().collect::<Vec<_>>();
+    ui.set_app_count(all_apps.len() as i32);
+    ui.set_apps(ModelRc::new(VecModel::from(initial_home)));
+    ui.set_dock_apps(ModelRc::new(VecModel::from(dock.borrow().clone())));
 
-    let searchable = Rc::new(apps);
     let weak = ui.as_weak();
-    let searchable_apps = searchable.clone();
+    let searchable_apps = all_apps.clone();
+    let search_dock = dock.clone();
     ui.on_search_changed(move |query| {
         let needle = query.trim().to_lowercase();
+        let docked = search_dock.borrow();
         let filtered = searchable_apps
             .iter()
-            .filter(|item| {
-                item.label.to_lowercase().contains(&needle)
-                    || item.id.to_lowercase().contains(&needle)
-            })
+            .filter(|item| !docked.iter().any(|entry| entry.id == item.id))
+            .filter(|item| needle.is_empty()
+                || item.label.to_lowercase().contains(&needle)
+                || item.id.to_lowercase().contains(&needle))
             .cloned()
             .collect::<Vec<_>>();
         if let Some(window) = weak.upgrade() {
-            window.set_app_count(filtered.len() as i32);
+            window.set_app_count(filtered.len() as i32 + docked.len() as i32);
             window.set_apps(ModelRc::new(VecModel::from(filtered)));
+        }
+    });
+
+    let weak = ui.as_weak();
+    let dock_state = dock.clone();
+    let catalog = all_apps.clone();
+    ui.on_add_to_dock(move |app_id| {
+        let Some(app) = catalog.iter().find(|item| item.id == app_id).cloned() else {
+            return;
+        };
+        let mut docked = dock_state.borrow_mut();
+        if docked.iter().any(|item| item.id == app.id) || docked.len() >= 4 {
+            return;
+        }
+        docked.push(app);
+        let dock_snapshot = docked.clone();
+        drop(docked);
+        if let Some(window) = weak.upgrade() {
+            let query = window.get_search_text().trim().to_lowercase();
+            let dock_ids = dock_snapshot.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
+            let home = catalog.iter()
+                .filter(|item| !dock_ids.iter().any(|id| id == &item.id))
+                .filter(|item| query.is_empty()
+                    || item.label.to_lowercase().contains(&query)
+                    || item.id.to_lowercase().contains(&query))
+                .cloned()
+                .collect::<Vec<_>>();
+            window.set_app_count(home.len() as i32 + dock_snapshot.len() as i32);
+            window.set_apps(ModelRc::new(VecModel::from(home)));
+            window.set_dock_apps(ModelRc::new(VecModel::from(dock_snapshot)));
         }
     });
 
