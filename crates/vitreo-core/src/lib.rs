@@ -75,7 +75,8 @@ mod tests {
         assert!(state.folders[0].apps.is_empty());
         assert_eq!(state.folders[1].apps, vec![AppId("camera".into())]);
         assert!(state.remove_folder("other"));
-        assert!(state.folders[1].apps.is_empty());
+        assert_eq!(state.folders.len(), 1);
+        assert!(state.folders[0].apps.is_empty());
         state.remove_app(&AppId("camera".into()));
         assert!(state.catalog.is_empty());
         assert!(state.folders[0].apps.is_empty());
